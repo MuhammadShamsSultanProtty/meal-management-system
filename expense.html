@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>খরচ ব্যবস্থাপনা - কর্মসংস্থান ব্যাংক</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .btn {
+            transition: all 0.2s ease;
+        }
+        .btn:active {
+            transform: scale(0.96);
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .loader {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #3b82f6;
+            border-top: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+        .edit-mode {
+            background-color: #fef3c7;
+        }
+        .calc-btn {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            transition: all 0.1s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .calc-btn:active {
+            transform: scale(0.94);
+        }
+        .calc-operator {
+            background: linear-gradient(135deg, #fef08a 0%, #fde047 100%);
+        }
+        .calc-equal {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        }
+        .calc-clear {
+            background: linear-gradient(135deg, #fca5a5 0%, #ef4444 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-3 md:p-6">
+    <div class="max-w-4xl mx-auto">
+        <!-- নেভিগেশন -->
+        <div class="bg-white rounded-xl shadow p-3 mb-4 flex justify-between items-center sticky top-0 z-10">
+            <a href="index.html" class="text-blue-600 hover:text-blue-800 text-lg">🏠 হোম</a>
+            <div class="text-center">
+                <h1 class="text-lg md:text-xl font-bold text-blue-800">💰 খরচ ব্যবস্থাপনা</h1>
+            </div>
+            <div class="w-12"></div>
+        </div>
+
+        <!-- খরচ যোগ ফর্ম (সরল) -->
+        <div class="bg-white rounded-xl shadow p-4 mb-4">
+            <h2 class="text-lg font-bold mb-3">➕ নতুন খরচ যোগ</h2>
+            <div class="space-y-3">
+                <input type="date" id="expenseDate" class="border rounded-lg p-2 w-full">
+                
+                <select id="expenseCategory" class="border rounded-lg p-2 w-full">
+                    <option value="মাছ">🐟 মাছ</option>
+                    <option value="মাংস">🍖 মাংস</option>
+                    <option value="সবজি">🥬 সবজি</option>
+                    <option value="ডিম">🥚 ডিম</option>
+                    <option value="তেল">🫒 তেল</option>
+                    <option value="শুকনা বাজার">📦 শুকনা বাজার</option>
+                    <option value="গ্যাস">🔥 গ্যাস</option>
+                    <option value="বুয়া খরচ">🧹 বুয়া খরচ</option>
+                    <option value="অন্যান্য">📌 অন্যান্য</option>
+                </select>
+                
+                <input type="text" id="expenseItem" placeholder="আইটেমের নাম (যেমন: রুই মাছ)" class="border rounded-lg p-2 w-full">
+                
+                <div class="flex gap-2">
+                    <input type="text" id="expenseQuantity" placeholder="পরিমাণ (যেমন: ২ কেজি, ৫০০ গ্রাম)" class="border rounded-lg p-2 w-2/3">
+                    <select id="expenseUnit" class="border rounded-lg p-2 w-1/3">
+                        <option value="কেজি">কেজি</option>
+                        <option value="গ্রাম">গ্রাম</option>
+                        <option value="লিটার">লিটার</option>
+                        <option value="পিস">পিস</option>
+                        <option value="কেজি">কেজি (মাংস)</option>
+                        <option value="কেজি">কেজি (মাছ)</option>
+                    </select>
+                </div>
+                
+                <input type="number" id="expensePrice" placeholder="মোট দাম (টাকায়)" class="border rounded-lg p-2 w-full" step="any">
+                
+                <button onclick="addExpense()" class="bg-purple-600 text-white px-4 py-3 rounded-xl w-full font-semibold">➕ খরচ যোগ করুন</button>
+            </div>
+            <div id="expenseResult" class="mt-3 text-sm text-center"></div>
+        </div>
+
+        <!-- খরচের তালিকা -->
+        <div class="bg-white rounded-xl shadow p-4 mb-4">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-lg font-bold">📋 খরচের তালিকা</h2>
+                <button onclick="loadExpenses()" class="bg-blue-600 text-white px-3 py-1 rounded-lg text-sm">রিফ্রেশ</button>
+            </div>
+            <div id="expensesList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+        </div>
+
+        <!-- ক্যালকুলেটর (মোবাইলে নিচে) -->
+        <div class="bg-white rounded-xl shadow p-4">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-xl">🧮</span>
+                <h2 class="text-lg font-bold">ক্যালকুলেটর</h2>
+                <span class="text-xs text-gray-400 ml-auto">সহজ হিসাবের জন্য</span>
+            </div>
+            
+            <div class="bg-gray-100 p-3 rounded-xl mb-3">
+                <input type="text" id="calcDisplay" class="w-full text-right text-3xl md:text-4xl p-2 bg-transparent outline-none font-mono" readonly value="0">
+            </div>
+            
+            <div class="grid grid-cols-4 gap-2">
+                <button class="calc-btn calc-clear text-white p-3 rounded-xl text-lg font-semibold" onclick="calcClear()">AC</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('(')">(</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress(')')">)</button>
+                <button class="calc-btn calc-operator p-3 rounded-xl text-lg font-semibold" onclick="calcPress('/')">÷</button>
+                
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('7')">7</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('8')">8</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('9')">9</button>
+                <button class="calc-btn calc-operator p-3 rounded-xl text-lg font-semibold" onclick="calcPress('*')">×</button>
+                
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('4')">4</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('5')">5</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('6')">6</button>
+                <button class="calc-btn calc-operator p-3 rounded-xl text-lg font-semibold" onclick="calcPress('-')">−</button>
+                
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('1')">1</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('2')">2</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('3')">3</button>
+                <button class="calc-btn calc-operator p-3 rounded-xl text-lg font-semibold" onclick="calcPress('+')">+</button>
+                
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('0')">0</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('00')">00</button>
+                <button class="calc-btn p-3 rounded-xl text-lg font-semibold" onclick="calcPress('.')">.</button>
+                <button class="calc-btn calc-equal text-white p-3 rounded-xl text-lg font-semibold" onclick="calculateResult()">=</button>
+            </div>
+            
+            <div class="mt-3 text-center text-xs text-gray-400">
+                💡 ফলাফল কপি করে দামের ঘরে বসান
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let editingId = null;
+
+        // ========== ক্যালকুলেটর ==========
+        let calcExpression = '0';
+        
+        function updateCalcDisplay() {
+            document.getElementById('calcDisplay').value = calcExpression;
+        }
+        
+        function calcPress(value) {
+            if (calcExpression === '0' && value !== '.' && value !== '(') {
+                calcExpression = value;
+            } else {
+                calcExpression += value;
+            }
+            updateCalcDisplay();
+        }
+        
+        function calcClear() {
+            calcExpression = '0';
+            updateCalcDisplay();
+        }
+        
+        function calculateResult() {
+            try {
+                let expr = calcExpression.replace(/×/g, '*').replace(/÷/g, '/');
+                let result = eval(expr);
+                calcExpression = result.toString();
+                updateCalcDisplay();
+            } catch(e) {
+                calcExpression = 'Error';
+                updateCalcDisplay();
+                setTimeout(() => {
+                    calcExpression = '0';
+                    updateCalcDisplay();
+                }, 1000);
+            }
+        }
+
+        // ========== খরচ যোগ ==========
+        async function addExpense() {
+            const date = document.getElementById('expenseDate').value;
+            const category = document.getElementById('expenseCategory').value;
+            const itemName = document.getElementById('expenseItem').value;
+            const quantity = document.getElementById('expenseQuantity').value;
+            const price = parseFloat(document.getElementById('expensePrice').value);
+            const unit = document.getElementById('expenseUnit').value;
+            
+            if (!date || !itemName || !quantity || !price) {
+                alert('সব তথ্য দিন');
+                return;
+            }
+            
+            const displayQuantity = `${quantity} ${unit}`;
+            
+            const div = document.getElementById('expenseResult');
+            div.innerHTML = '<div class="loader"></div>';
+            
+            try {
+                const res = await fetch('http://localhost:3000/add-expense', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        date, 
+                        category, 
+                        itemName, 
+                        quantity: displayQuantity, 
+                        price,
+                        total: price 
+                    })
+                });
+                const data = await res.json();
+                div.innerHTML = `✅ ${itemName} (${displayQuantity}) - ৳${price} যোগ সফল!`;
+                
+                document.getElementById('expenseItem').value = '';
+                document.getElementById('expenseQuantity').value = '';
+                document.getElementById('expensePrice').value = '';
+                
+                loadExpenses();
+                setTimeout(() => div.innerHTML = '', 2000);
+            } catch(e) {
+                div.innerHTML = '❌ ব্যর্থ';
+            }
+        }
+
+        async function deleteExpense(id) {
+            if (!confirm('খরচটি ডিলিট করতে চান?')) return;
+            
+            const div = document.getElementById('expenseResult');
+            div.innerHTML = '<div class="loader"></div>';
+            
+            try {
+                const res = await fetch(`http://localhost:3000/delete-expense/${id}`, {
+                    method: 'DELETE'
+                });
+                if (res.ok) {
+                    div.innerHTML = '✅ ডিলিট সফল!';
+                    loadExpenses();
+                    setTimeout(() => div.innerHTML = '', 1500);
+                }
+            } catch(e) {
+                div.innerHTML = '❌ ডিলিট ব্যর্থ';
+            }
+        }
+
+        function editExpense(exp) {
+            editingId = exp.id;
+            document.getElementById('expenseDate').value = exp.date.split('T')[0];
+            document.getElementById('expenseCategory').value = exp.category;
+            document.getElementById('expenseItem').value = exp.itemName;
+            
+            const quantityMatch = exp.quantity.match(/^([\d.]+)\s+(.+)$/);
+            if (quantityMatch) {
+                document.getElementById('expenseQuantity').value = quantityMatch[1];
+                document.getElementById('expenseUnit').value = quantityMatch[2];
+            } else {
+                document.getElementById('expenseQuantity').value = exp.quantity;
+            }
+            
+            document.getElementById('expensePrice').value = exp.price;
+            
+            const btn = document.getElementById('expenseResult');
+            btn.innerHTML = `
+                <div class="bg-yellow-100 p-2 rounded-xl mt-2 flex justify-between items-center flex-wrap gap-2">
+                    <span>✏️ এডিট মোড: ${exp.itemName}</span>
+                    <div>
+                        <button onclick="updateExpense()" class="bg-green-600 text-white px-3 py-1 rounded-lg text-sm">আপডেট</button>
+                        <button onclick="cancelEdit()" class="bg-gray-500 text-white px-3 py-1 rounded-lg text-sm">বাতিল</button>
+                    </div>
+                </div>
+            `;
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function updateExpense() {
+            const date = document.getElementById('expenseDate').value;
+            const category = document.getElementById('expenseCategory').value;
+            const itemName = document.getElementById('expenseItem').value;
+            const quantityValue = document.getElementById('expenseQuantity').value;
+            const unit = document.getElementById('expenseUnit').value;
+            const quantity = `${quantityValue} ${unit}`;
+            const price = parseFloat(document.getElementById('expensePrice').value);
+            
+            const div = document.getElementById('expenseResult');
+            div.innerHTML = '<div class="loader"></div>';
+            
+            try {
+                const res = await fetch(`http://localhost:3000/update-expense/${editingId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date, category, itemName, quantity, price, total: price })
+                });
+                if (res.ok) {
+                    div.innerHTML = '✅ আপডেট সফল!';
+                    cancelEdit();
+                    loadExpenses();
+                    setTimeout(() => div.innerHTML = '', 1500);
+                }
+            } catch(e) {
+                div.innerHTML = '❌ আপডেট ব্যর্থ';
+            }
+        }
+
+        function cancelEdit() {
+            editingId = null;
+            document.getElementById('expenseDate').value = '';
+            document.getElementById('expenseCategory').value = 'মাছ';
+            document.getElementById('expenseItem').value = '';
+            document.getElementById('expenseQuantity').value = '';
+            document.getElementById('expensePrice').value = '';
+            document.getElementById('expenseUnit').value = 'কেজি';
+            document.getElementById('expenseResult').innerHTML = '';
+        }
+
+        async function loadExpenses() {
+            const div = document.getElementById('expensesList');
+            div.innerHTML = '<div class="loader"></div>';
+            try {
+                const res = await fetch('http://localhost:3000/expenses');
+                const expenses = await res.json();
+                if (expenses.length === 0) {
+                    div.innerHTML = '<p class="text-gray-500 text-center py-4">কোন খরচ নেই</p>';
+                } else {
+                    div.innerHTML = expenses.map(exp => `
+                        <div class="border rounded-xl p-3 ${editingId === exp.id ? 'edit-mode' : 'bg-gray-50'}">
+                            <div class="flex justify-between items-start">
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <strong>📅 ${new Date(exp.date).toLocaleDateString()}</strong>
+                                        <span class="text-sm text-gray-500">${exp.category}</span>
+                                        <span class="text-red-600 font-bold">৳${exp.price}</span>
+                                    </div>
+                                    <div class="text-sm mt-1">${exp.itemName} (${exp.quantity})</div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick='editExpense(${JSON.stringify(exp)})' class="text-blue-600 hover:text-blue-800 text-lg">✏️</button>
+                                    <button onclick="deleteExpense(${exp.id})" class="text-red-600 hover:text-red-800 text-lg">🗑️</button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch(e) {
+                div.innerHTML = '<p class="text-red-500 text-center py-4">লোড করতে ব্যর্থ</p>';
+            }
+        }
+
+        loadExpenses();
+    </script>
+</body>
+</html>

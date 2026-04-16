@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ড্যাশবোর্ড - কর্মসংস্থান ব্যাংক</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-xl shadow p-4 mb-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-blue-800">🏦 কর্মসংস্থান ব্যাংক</h1>
+            <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded-lg">🚪 লগআউট</button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow p-6 text-center">
+            <div id="userInfo" class="text-lg">
+                লোড হচ্ছে...
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4 mt-4">
+            <a href="meal.html" class="bg-blue-500 text-white rounded-xl shadow p-4 text-center hover:bg-blue-600">🍽️ মিল ব্যবস্থাপনা</a>
+            <a href="expense.html" class="bg-green-500 text-white rounded-xl shadow p-4 text-center hover:bg-green-600">💰 খরচ ব্যবস্থাপনা</a>
+            <a href="report.html" class="bg-purple-500 text-white rounded-xl shadow p-4 text-center hover:bg-purple-600">📊 রিপোর্ট</a>
+        </div>
+    </div>
+
+    <script>
+        // চেক লগইন
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = 'login.html';
+        }
+
+        async function loadProfile() {
+            try {
+                const res = await fetch('http://localhost:3000/auth/profile', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const user = await res.json();
+                document.getElementById('userInfo').innerHTML = `
+                    <p>👤 নাম: ${user.name}</p>
+                    <p>📞 ফোন: ${user.phone}</p>
+                    <p>🏢 বিভাগ: ${user.department}</p>
+                    <p>👔 রোল: ${user.role}</p>
+                `;
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        }
+
+        loadProfile();
+    </script>
+</body>
+</html>

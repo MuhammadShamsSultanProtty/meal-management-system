@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  name       String
+  designation String
+  gpfNumber  String   @unique
+  phone      String   @unique
+  email      String?
+  password   String
+  role       String   @default("USER")
+  department String
+  createdAt  DateTime @default(now())
+  
+  meals MealBooking[]
+}
+
+model Meal {
+  id         Int      @id @default(autoincrement())
+  date       DateTime @unique
+  totalMeals Int      @default(0)
+  mealRate   Float?
+  createdAt  DateTime @default(now())
+  
+  bookings MealBooking[]
+}
+
+model MealBooking {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  mealId      Int
+  quantity    Int      @default(1)
+  date        DateTime @default(now())
+  isCancelled Boolean  @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal Meal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id        Int      @id @default(autoincrement())
+  date      DateTime
+  category  String
+  itemName  String
+  quantity  String
+  price     Float
+  total     Float
+  note      String?
+  createdAt DateTime @default(now())
+}

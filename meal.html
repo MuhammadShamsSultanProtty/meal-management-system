@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>মিল ব্যবস্থাপনা - কর্মসংস্থান ব্যাংক</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .calendar-day {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            font-weight: 500;
+            min-height: 70px;
+        }
+        .calendar-day:hover { transform: scale(1.02); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .meal-booked { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; }
+        .meal-not-booked { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+        .weekend { background: #fef3c7; color: #d97706; }
+        .holiday { background: #fee2e2; color: #dc2626; text-decoration: line-through; cursor: not-allowed; opacity: 0.7; }
+        .mode-active { background: #2563eb; color: white; }
+        .mode-inactive { background: #e5e7eb; color: #4b5563; }
+        .meal-badge { font-size: 1rem; font-weight: bold; background: white; color: #2563eb; border-radius: 20px; padding: 2px 8px; margin-top: 4px; display: inline-block; }
+        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 16px; padding: 12px; text-align: center; }
+        .stat-number { font-size: 28px; font-weight: bold; }
+        .stat-label { font-size: 12px; opacity: 0.9; }
+        .countdown-timer { font-family: monospace; font-size: 20px; font-weight: bold; background: #1e1e2f; color: #00ff88; padding: 8px 12px; border-radius: 12px; text-align: center; }
+        .clock { font-family: monospace; font-size: 22px; font-weight: bold; background: #1e1e2f; color: #ffaa00; padding: 8px 12px; border-radius: 12px; text-align: center; }
+    </style>
+</head>
+<body class="bg-gray-100 p-3 md:p-6">
+    <div class="max-w-6xl mx-auto">
+        <div class="bg-white rounded-xl shadow p-3 mb-4 flex flex-wrap justify-between items-center gap-2">
+            <a href="index.html" class="text-blue-600">🏠 হোম</a>
+            <h1 class="text-xl font-bold text-blue-800">🍽️ মিল ব্যবস্থাপনা</h1>
+            <div class="flex gap-2">
+                <button id="adminBtn" onclick="setMode('admin')" class="px-3 py-1 rounded-lg text-sm mode-active">👑 এডমিন</button>
+                <button id="userBtn" onclick="setMode('user')" class="px-3 py-1 rounded-lg text-sm mode-inactive">👤 ইউজার</button>
+            </div>
+        </div>
+
+        <div id="userSelectDiv" class="bg-white rounded-xl shadow p-3 mb-4 hidden">
+            <label class="block text-sm font-medium mb-2">👥 ইউজার সিলেক্ট করুন:</label>
+            <select id="userIdSelect" class="border rounded-lg p-2 w-full md:w-64"></select>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+            <div class="stat-card">
+                <div class="stat-number" id="totalMealsCount">0</div>
+                <div class="stat-label">📊 মোট মিল (বুকিং)</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                <div class="stat-number" id="totalDaysCount">0</div>
+                <div class="stat-label">📅 মিলের দিন (নেট)</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                <div class="stat-number" id="tomorrowMealsCount">0</div>
+                <div class="stat-label">🗓️ আগামীকালের মিল</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                <div class="stat-number" id="userMealsCount">0</div>
+                <div class="stat-label" id="userMealsLabel">🍽️ আমার মিল</div>
+            </div>
+            <div class="bg-white rounded-xl shadow p-2 text-center">
+                <div class="text-xs text-gray-500">🕐 বর্তমান সময়</div>
+                <div id="liveClock" class="clock text-base md:text-lg">--:--:-- --</div>
+            </div>
+        </div>
+
+        <div id="countdownDiv" class="bg-gradient-to-r from-red-500 to-orange-500 rounded-xl shadow p-3 mb-4 text-center text-white">
+            <div class="text-sm">⏰ আজ রাত ১১টার মধ্যে মিল বুকিং/বাতিল করতে হবে</div>
+            <div id="countdownTimer" class="countdown-timer text-2xl md:text-3xl">--:--:--</div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow p-4 mb-4 flex justify-between items-center">
+            <button onclick="prevMonth()" class="bg-gray-500 text-white px-4 py-2 rounded-lg">◀ আগের মাস</button>
+            <h2 id="monthYear" class="text-xl font-bold"></h2>
+            <button onclick="nextMonth()" class="bg-gray-500 text-white px-4 py-2 rounded-lg">পরের মাস ▶</button>
+        </div>
+
+        <div class="bg-white rounded-xl shadow p-4 mb-4">
+            <div class="grid grid-cols-7 gap-1 mb-2 text-center font-bold">
+                <div class="text-red-500">রবি</div><div>সোম</div><div>মঙ্গল</div><div>বুধ</div><div>বৃহস্প</div><div>শুক্র</div><div class="text-blue-500">শনি</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+
+        <div id="statusMsg" class="text-center text-sm"></div>
+    </div>
+
+    <script>
+        let currentYear = new Date().getFullYear();
+        let currentMonth = new Date().getMonth();
+        let currentMode = 'admin';
+        let mealsList = [];
+        let selectedUserId = 1;
+        let usersList = [];
+        let countdownInterval = null;
+
+        const governmentHolidays = {
+            '1-1': { name: 'নববর্ষ দিবস', type: 'holiday' },
+            '2-21': { name: 'শহীদ দিবস', type: 'holiday' },
+            '3-17': { name: 'জাতির পিতা জন্মদিন', type: 'holiday' },
+            '3-26': { name: 'স্বাধীনতা দিবস', type: 'holiday' },
+            '4-14': { name: 'বাংলা নববর্ষ', type: 'holiday' },
+            '5-1': { name: 'মে দিবস', type: 'holiday' },
+            '8-15': { name: 'জাতীয় শোক দিবস', type: 'holiday' },
+            '12-16': { name: 'বিজয় দিবস', type: 'holiday' },
+            '12-25': { name: 'বড় দিবস', type: 'holiday' }
+        };
+
+        function isHoliday(month, day) {
+            const key = `${month + 1}-${day}`;
+            return governmentHolidays[key] !== undefined;
+        }
+
+        function isWeekend(dayOfWeek) {
+            return dayOfWeek === 5 || dayOfWeek === 6;
+        }
+
+        function isWorkingDay(year, month, day) {
+            const date = new Date(year, month, day);
+            const dayOfWeek = date.getDay();
+            if (isWeekend(dayOfWeek)) return false;
+            if (isHoliday(month, day)) return false;
+            return true;
+        }
+
+        // মিল পরিবর্তন/বাতিলের সময় চেক (আজ রাত ১১টা পর্যন্ত)
+        function canModify(date) {
+            const now = new Date();
+            const today = new Date();
+            today.setHours(23, 0, 0, 0);
+            
+            // যেদিন ক্লিক করা হয়েছে সেদিন চেক
+            const clickDate = new Date(date);
+            clickDate.setHours(0, 0, 0, 0);
+            const todayDate = new Date();
+            todayDate.setHours(0, 0, 0, 0);
+            
+            // শুধু আজকের বা আগামীকালের মিল চেক করা হবে
+            if (clickDate < todayDate) {
+                return false; // গতকালের মিল পরিবর্তন করা যাবে না
+            }
+            
+            // আজকের বা আগামীকালের মিল, কিন্তু সময় রাত ১১টার মধ্যে
+            return now <= today;
+        }
+
+        function formatDateKey(year, month, day) {
+            return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+
+        // লাইভ ঘড়ি (১২ ঘন্টা ফরম্যাট)
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const seconds = now.getSeconds().toString().padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            const timeStr = `${hours.toString().padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
+            document.getElementById('liveClock').innerHTML = timeStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // কাউন্টডাউন (আজ রাত ১১টা পর্যন্ত)
+        function updateCountdown() {
+            const now = new Date();
+            const tonight = new Date();
+            tonight.setHours(23, 0, 0, 0);
+            
+            const diff = tonight - now;
+            if (diff <= 0) {
+                document.getElementById('countdownDiv').classList.add('hidden');
+                if (countdownInterval) clearInterval(countdownInterval);
+                return;
+            }
+            
+            document.getElementById('countdownDiv').classList.remove('hidden');
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (3600000)) / (1000 * 60));
+            const seconds = Math.floor((diff % 60000) / 1000);
+            document.getElementById('countdownTimer').innerHTML = `${hours.toString().padStart(2,'0')}:${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+        }
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+
+        async function apiCall(url, options = {}) {
+            try {
+                const res = await fetch(url, options);
+                return await res.json();
+            } catch(e) { console.error(e); return null; }
+        }
+
+        async function loadMeals() {
+            const data = await apiCall('http://localhost:3000/meals');
+            mealsList = data || [];
+            updateStatistics();
+            return mealsList;
+        }
+
+        async function createMeal(dateStr) {
+            return await apiCall('http://localhost:3000/create-meal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ date: dateStr })
+            });
+        }
+
+        async function deleteMeal(mealId) {
+            return await apiCall(`http://localhost:3000/delete-meal/${mealId}`, { method: 'DELETE' });
+        }
+
+        async function bookMeal(mealId, userId, quantity) {
+            return await apiCall('http://localhost:3000/book-meal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, mealId, quantity })
+            });
+        }
+
+        async function cancelBooking(bookingId) {
+            return await apiCall(`http://localhost:3000/cancel-booking/${bookingId}`, { method: 'DELETE' });
+        }
+
+        async function loadUsers() {
+            const data = await apiCall('http://localhost:3000/users');
+            usersList = data || [];
+            const select = document.getElementById('userIdSelect');
+            select.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (ID:${u.id})</option>`).join('');
+            if (usersList.length) selectedUserId = usersList[0].id;
+        }
+
+        function findMealByDate(year, month, day) {
+            const targetDateStr = formatDateKey(year, month, day);
+            return mealsList.find(meal => {
+                const mealDate = new Date(meal.date);
+                const mealDateStr = formatDateKey(mealDate.getFullYear(), mealDate.getMonth(), mealDate.getDate());
+                return mealDateStr === targetDateStr;
+            });
+        }
+
+        function updateStatistics() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            tomorrow.setHours(0, 0, 0, 0);
+            
+            let totalBookings = 0;
+            let userTotalMeals = 0;
+            let tomorrowMeals = 0;
+            
+            let workingDaysWithMeals = 0;
+            const monthEnd = new Date(currentYear, currentMonth + 1, 0);
+            
+            for (let d = 1; d <= monthEnd.getDate(); d++) {
+                if (isWorkingDay(currentYear, currentMonth, d)) {
+                    const meal = findMealByDate(currentYear, currentMonth, d);
+                    if (meal) {
+                        workingDaysWithMeals++;
+                        totalBookings += meal.totalMeals;
+                    }
+                }
+            }
+            
+            mealsList.forEach(meal => {
+                const mealDate = new Date(meal.date);
+                if (mealDate.toDateString() === tomorrow.toDateString()) {
+                    tomorrowMeals = meal.totalMeals;
+                }
+                
+                if (currentMode === 'user') {
+                    const userBookings = meal.bookings?.filter(b => b.userId === selectedUserId) || [];
+                    userTotalMeals += userBookings.reduce((sum, b) => sum + b.quantity, 0);
+                }
+            });
+            
+            document.getElementById('totalMealsCount').innerHTML = totalBookings;
+            document.getElementById('totalDaysCount').innerHTML = workingDaysWithMeals;
+            document.getElementById('tomorrowMealsCount').innerHTML = tomorrowMeals;
+            document.getElementById('userMealsCount').innerHTML = userTotalMeals;
+            
+            if (currentMode === 'user') {
+                document.getElementById('userMealsLabel').innerHTML = '🍽️ আমার মিল';
+            } else {
+                document.getElementById('userMealsLabel').innerHTML = '📊 মোট বুকিং';
+                let totalUserBookings = 0;
+                mealsList.forEach(meal => {
+                    totalUserBookings += meal.bookings?.reduce((sum, b) => sum + b.quantity, 0) || 0;
+                });
+                document.getElementById('userMealsCount').innerHTML = totalUserBookings;
+            }
+        }
+
+        async function renderCalendar() {
+            await loadMeals();
+            
+            const firstDay = new Date(currentYear, currentMonth, 1);
+            const lastDay = new Date(currentYear, currentMonth + 1, 0);
+            const startWeekday = firstDay.getDay();
+            const monthNames = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+            document.getElementById('monthYear').innerHTML = `${monthNames[currentMonth]} ${currentYear}`;
+            
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < startWeekday; i++) {
+                let empty = document.createElement('div');
+                empty.className = 'calendar-day opacity-30';
+                grid.appendChild(empty);
+            }
+            
+            for (let day = 1; day <= lastDay.getDate(); day++) {
+                const date = new Date(currentYear, currentMonth, day);
+                const dayOfWeek = date.getDay();
+                const isWeekendDay = isWeekend(dayOfWeek);
+                const isHolidayDay = isHoliday(currentMonth, day);
+                const meal = findMealByDate(currentYear, currentMonth, day);
+                const bookings = meal?.bookings || [];
+                const userBooking = bookings.find(b => b.userId === selectedUserId);
+                const isBooked = !!userBooking;
+                const bookedQty = userBooking?.quantity || 0;
+                const bookingId = userBooking?.id || null;
+                
+                const dayDiv = document.createElement('div');
+                dayDiv.className = `calendar-day p-2 text-center`;
+                
+                if (isHolidayDay) {
+                    dayDiv.classList.add('holiday');
+                } else if (isWeekendDay) {
+                    dayDiv.classList.add('weekend');
+                } else if (meal && currentMode === 'admin') {
+                    dayDiv.classList.add('meal-booked');
+                } else if (isBooked && currentMode === 'user') {
+                    dayDiv.classList.add('meal-booked');
+                } else {
+                    dayDiv.classList.add('meal-not-booked');
+                }
+                
+                let mealHtml = '';
+                if (currentMode === 'admin' && meal) {
+                    mealHtml = `<div class="meal-badge text-sm">🍽️ ${meal.totalMeals}</div>`;
+                } else if (currentMode === 'user' && isBooked) {
+                    mealHtml = `<div class="meal-badge text-sm">🍽️ ${bookedQty}</div>`;
+                }
+                
+                let holidayHtml = '';
+                if (isHolidayDay) {
+                    holidayHtml = `<div class="text-xs text-red-500">🎌</div>`;
+                } else if (isWeekendDay) {
+                    holidayHtml = `<div class="text-xs text-amber-600">⭐</div>`;
+                }
+                
+                dayDiv.innerHTML = `<div class="text-lg font-bold">${day}</div>${holidayHtml}${mealHtml}`;
+                
+                const currentMeal = meal;
+                const currentIsBooked = isBooked;
+                const currentIsHoliday = isHolidayDay;
+                const currentBookingId = bookingId;
+                const currentDate = new Date(currentYear, currentMonth, day);
+                
+                dayDiv.onclick = (function(dateObj, mealData, isBookedData, isHolidayData, bookingIdData) {
+                    return function() { onDayClick(dateObj, mealData, isBookedData, isHolidayData, bookingIdData); };
+                })(currentDate, currentMeal, currentIsBooked, currentIsHoliday, currentBookingId);
+                
+                grid.appendChild(dayDiv);
+            }
+            
+            const total = 42;
+            const remaining = total - (startWeekday + lastDay.getDate());
+            for (let i = 0; i < remaining; i++) {
+                let empty = document.createElement('div');
+                empty.className = 'calendar-day opacity-30';
+                grid.appendChild(empty);
+            }
+            
+            updateStatistics();
+        }
+        
+        async function onDayClick(date, meal, isBooked, isHoliday, bookingId) {
+            const year = date.getFullYear();
+            const month = date.getMonth();
+            const day = date.getDate();
+            const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            const displayDateStr = `${day}/${month+1}/${year}`;
+            
+            if (isHoliday) {
+                showMessage(`🎌 ${displayDateStr} তারিখটি সরকারি ছুটির দিন। মিল তৈরি/বুকিং করা যাবে না।`, 'error');
+                return;
+            }
+            
+            if (currentMode === 'admin') {
+                if (meal) {
+                    if (!canModify(date)) {
+                        showMessage(`⚠️ ${displayDateStr} তারিখের মিল ডিলিট করতে পারবেন না। (শুধু আজ রাত ১১টা পর্যন্ত)`, 'error');
+                        return;
+                    }
+                    if (confirm(`📅 ${displayDateStr} তারিখের মিলটি বাতিল করবেন? (ID: ${meal.id})\n\n⚠️ সতর্কতা: এই মিলের সব বুকিংও বাতিল হবে!`)) {
+                        const result = await deleteMeal(meal.id);
+                        if (result && result.message) {
+                            showMessage(`✅ ${displayDateStr} তারিখের মিল বাতিল সফল!`, 'success');
+                            await renderCalendar();
+                        } else {
+                            showMessage(`❌ মিল বাতিল ব্যর্থ!`, 'error');
+                        }
+                    }
+                } else {
+                    if (confirm(`📅 ${displayDateStr} তারিখে নতুন মিল তৈরি করবেন?`)) {
+                        const result = await createMeal(dateStr);
+                        if (result && result.id) {
+                            showMessage(`✅ ${displayDateStr} তারিখে মিল তৈরি সফল! (ID: ${result.id})`, 'success');
+                            await renderCalendar();
+                        } else {
+                            showMessage(`❌ মিল তৈরি ব্যর্থ!`, 'error');
+                        }
+                    }
+                }
+            } else {
+                if (!meal) {
+                    showMessage(`❌ ${displayDateStr} তারিখে মিল নেই। এডমিনকে যোগাযোগ করুন।`, 'error');
+                    return;
+                }
+                if (isBooked) {
+                    if (!canModify(date)) {
+                        showMessage(`⚠️ ${displayDateStr} তারিখের মিল বুকিং বাতিল করতে পারবেন না। (শুধু আজ রাত ১১টা পর্যন্ত)`, 'error');
+                        return;
+                    }
+                    if (confirm(`📅 ${displayDateStr} তারিখের আপনার বুকিং বাতিল করবেন?`)) {
+                        const result = await cancelBooking(bookingId);
+                        if (result && result.id) {
+                            showMessage(`✅ ${displayDateStr} তারিখের বুকিং বাতিল সফল!`, 'success');
+                            await renderCalendar();
+                        } else {
+                            showMessage(`❌ বুকিং বাতিল ব্যর্থ!`, 'error');
+                        }
+                    }
+                    return;
+                }
+                const qty = prompt('কতটি মিল বুকিং করবেন?', '1');
+                if (qty && parseInt(qty) > 0) {
+                    const result = await bookMeal(meal.id, selectedUserId, parseInt(qty));
+                    if (result && result.message) {
+                        showMessage(`✅ ${displayDateStr} তারিখে ${qty}টি মিল বুকিং সফল!`, 'success');
+                        await renderCalendar();
+                    } else {
+                        showMessage(`❌ বুকিং ব্যর্থ!`, 'error');
+                    }
+                }
+            }
+        }
+        
+        function showMessage(msg, type) {
+            const div = document.getElementById('statusMsg');
+            const color = type === 'success' ? 'text-green-600' : (type === 'error' ? 'text-red-600' : 'text-blue-600');
+            div.innerHTML = `<span class="${color}">${msg}</span>`;
+            setTimeout(() => div.innerHTML = '', 3000);
+        }
+        
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('adminBtn').className = `px-3 py-1 rounded-lg text-sm ${mode === 'admin' ? 'mode-active' : 'mode-inactive'}`;
+            document.getElementById('userBtn').className = `px-3 py-1 rounded-lg text-sm ${mode === 'user' ? 'mode-active' : 'mode-inactive'}`;
+            document.getElementById('userSelectDiv').classList.toggle('hidden', mode !== 'user');
+            updateStatistics();
+            renderCalendar();
+        }
+        
+        function prevMonth() {
+            if (currentMonth === 0) { currentMonth = 11; currentYear--; }
+            else currentMonth--;
+            renderCalendar();
+        }
+        
+        function nextMonth() {
+            if (currentMonth === 11) { currentMonth = 0; currentYear++; }
+            else currentMonth++;
+            renderCalendar();
+        }
+        
+        document.getElementById('userIdSelect').addEventListener('change', (e) => {
+            selectedUserId = parseInt(e.target.value);
+            updateStatistics();
+            renderCalendar();
+        });
+        
+        loadUsers();
+        renderCalendar();
+    </script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>রিপোর্ট - কর্মসংস্থান ব্যাংক</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 16px;
+            padding: 16px;
+            color: white;
+            text-align: center;
+        }
+        .stat-number { font-size: 28px; font-weight: bold; }
+        .stat-label { font-size: 12px; opacity: 0.9; }
+        .print-btn { background: #4b5563; }
+        .print-btn:hover { background: #374151; }
+    </style>
+</head>
+<body class="bg-gray-100 p-3 md:p-6">
+    <div class="max-w-6xl mx-auto">
+        <!-- নেভিগেশন -->
+        <div class="bg-white rounded-xl shadow p-3 mb-4 flex justify-between items-center">
+            <a href="index.html" class="text-blue-600">🏠 হোম</a>
+            <h1 class="text-xl font-bold text-blue-800">📊 মাসিক রিপোর্ট</h1>
+            <button onclick="window.print()" class="print-btn text-white px-4 py-1 rounded-lg text-sm">🖨️ প্রিন্ট/PDF</button>
+        </div>
+
+        <!-- মাস নির্বাচন -->
+        <div class="bg-white rounded-xl shadow p-4 mb-4">
+            <div class="flex flex-wrap gap-3 items-center justify-between">
+                <div class="flex gap-2">
+                    <input type="month" id="monthYear" class="border rounded-lg p-2">
+                    <button onclick="loadReport()" class="bg-blue-600 text-white px-4 py-2 rounded-lg">দেখুন</button>
+                </div>
+                <div id="loadingMsg" class="text-gray-500 hidden">⏳ লোড হচ্ছে...</div>
+            </div>
+        </div>
+
+        <!-- রিপোর্ট কন্টেন্ট -->
+        <div id="reportContent" class="hidden">
+            <!-- সারাংশ কার্ড -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalCost">0</div>
+                    <div class="stat-label">💰 মোট খরচ</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                    <div class="stat-number" id="totalMeals">0</div>
+                    <div class="stat-label">🍽️ মোট মিল</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <div class="stat-number" id="mealRate">0</div>
+                    <div class="stat-label">🍽️ প্রতি মিল রেট</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                    <div class="stat-number" id="expenseCount">0</div>
+                    <div class="stat-label">📋 মোট লেনদেন</div>
+                </div>
+            </div>
+
+            <!-- চার্ট ও টেবিল -->
+            <div class="grid md:grid-cols-2 gap-4 mb-4">
+                <!-- ক্যাটাগরি ভিত্তিক চার্ট -->
+                <div class="bg-white rounded-xl shadow p-4">
+                    <h3 class="text-lg font-bold mb-3">📊 ক্যাটাগরি ভিত্তিক খরচ</h3>
+                    <canvas id="categoryChart" width="400" height="300"></canvas>
+                </div>
+
+                <!-- দৈনিক খরচ টেবিল -->
+                <div class="bg-white rounded-xl shadow p-4">
+                    <h3 class="text-lg font-bold mb-3">📅 দৈনিক খরচ</h3>
+                    <div id="dailyExpensesList" class="max-h-80 overflow-y-auto space-y-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="noDataMsg" class="bg-white rounded-xl shadow p-8 text-center text-gray-500 hidden">
+            📭 কোনো ডাটা নেই। প্রথমে খরচ যোগ করুন।
+        </div>
+    </div>
+
+    <script>
+        let categoryChart = null;
+
+        async function loadReport() {
+            const monthYear = document.getElementById('monthYear').value;
+            if (!monthYear) {
+                alert('মাস নির্বাচন করুন');
+                return;
+            }
+            
+            const [year, month] = monthYear.split('-');
+            const loadingDiv = document.getElementById('loadingMsg');
+            const reportDiv = document.getElementById('reportContent');
+            const noDataDiv = document.getElementById('noDataMsg');
+            
+            loadingDiv.classList.remove('hidden');
+            reportDiv.classList.add('hidden');
+            noDataDiv.classList.add('hidden');
+            
+            try {
+                const res = await fetch(`http://localhost:3000/report/${month}/${year}`);
+                const data = await res.json();
+                
+                loadingDiv.classList.add('hidden');
+                
+                if (data.totalCost === 0 && data.totalMeals === 0) {
+                    noDataDiv.classList.remove('hidden');
+                    return;
+                }
+                
+                reportDiv.classList.remove('hidden');
+                
+                // আপডেট কার্ড
+                document.getElementById('totalCost').innerHTML = `৳${data.totalCost}`;
+                document.getElementById('totalMeals').innerHTML = data.totalMeals;
+                document.getElementById('mealRate').innerHTML = `৳${data.mealRate}`;
+                document.getElementById('expenseCount').innerHTML = data.expenseCount;
+                
+                // দৈনিক খরচ টেবিল
+                const dailyDiv = document.getElementById('dailyExpensesList');
+                if (Object.keys(data.dailyExpenses).length === 0) {
+                    dailyDiv.innerHTML = '<p class="text-gray-500 text-center">কোন খরচ নেই</p>';
+                } else {
+                    dailyDiv.innerHTML = Object.entries(data.dailyExpenses).map(([date, amount]) => `
+                        <div class="flex justify-between items-center p-2 border-b">
+                            <span>📅 ${date}</span>
+                            <span class="font-bold text-red-600">৳${amount}</span>
+                        </div>
+                    `).join('');
+                }
+                
+                // চার্ট আপডেট
+                if (categoryChart) categoryChart.destroy();
+                
+                const ctx = document.getElementById('categoryChart').getContext('2d');
+                const categories = Object.keys(data.categoryWise);
+                const amounts = Object.values(data.categoryWise);
+                
+                if (categories.length === 0) {
+                    document.getElementById('categoryChart').parentElement.innerHTML = '<p class="text-gray-500 text-center">কোন ক্যাটাগরি ডাটা নেই</p>';
+                } else {
+                    categoryChart = new Chart(ctx, {
+                        type: 'pie',
+                        data: {
+                            labels: categories,
+                            datasets: [{
+                                data: amounts,
+                                backgroundColor: [
+                                    '#3b82f6', '#ef4444', '#10b981', '#f59e0b',
+                                    '#8b5cf6', '#ec489a', '#06b6d4', '#84cc16'
+                                ]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { position: 'bottom' } }
+                        }
+                    });
+                }
+                
+            } catch(e) {
+                loadingDiv.classList.add('hidden');
+                alert('রিপোর্ট লোড করতে ব্যর্থ! ব্যাকএন্ড চালু আছে কিনা চেক করুন।');
+                console.error(e);
+            }
+        }
+        
+        // বর্তমান মাস সেট করা
+        const now = new Date();
+        const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        document.getElementById('monthYear').value = currentMonth;
+        
+        // অটো লোড
+        loadReport();
+    </script>
+</body>
+</html>
